@@ -1,0 +1,119 @@
+# PastiYa — UI de Home Page
+
+Guía de referencia para la implementación de la pantalla principal (Home) de la app.
+
+---
+
+## 1. Saludo e indicador de progreso general
+
+Elemento ubicado en la parte superior de la pantalla, antes de la tarjeta de próxima toma.
+
+### Contenido
+- **Saludo personalizado** con el nombre del usuario (ej. "Hola, María")
+- **Indicador de progreso general del día**, mostrando de forma resumida cuántas tomas de todos los medicamentos ya se completaron respecto al total programado para hoy (ej. "3 de 5 medicamentos tomados hoy"). El total (5) incluye tomas que ya vencieron sin registrarse; el numerador (3) cuenta solo las confirmadas como "Tomado" (`004-database-design.md`, sección 3.6).
+
+**Por qué:** un saludo personalizado genera cercanía y orienta al usuario de inmediato en que está en su espacio ("esto es mío"). El indicador de progreso da una vista general instantánea del día completo, complementando a la tarjeta de próxima toma, que solo muestra el siguiente medicamento pendiente — así el usuario entiende de un vistazo "cómo voy hoy" antes de bajar al detalle.
+
+### Consideraciones de diseño
+- Debe formar parte de la zona fija (no scrollea), junto con la tarjeta de próxima toma, ya que es información de contexto inmediato del día.
+- Texto grande y alto contraste, consistente con el resto de la zona fija.
+
+---
+
+## 2. Estructura general de la pantalla
+
+La Home se divide en dos zonas de comportamiento distinto:
+
+| Zona | Comportamiento | Contenido |
+|---|---|---|
+| **Zona fija (header)** | No se mueve al hacer scroll | Saludo + progreso general del día, y Tarjeta de "Próxima toma" |
+| **Zona scrolleable** | Se desplaza verticalmente | Indicador de adherencia + Lista de medicamentos tomados |
+
+**Por qué esta división:** la acción más crítica (confirmar la toma actual) debe estar siempre visible y accesible sin importar cuánto contenido histórico tenga el usuario acumulado. Esto es especialmente importante para el público objetivo (adultos mayores, pacientes con tratamientos largos), donde una lista larga de historial no debe interferir con la acción principal del día.
+
+---
+
+## 3. Zona fija: Tarjeta de "Próxima toma"
+
+Elemento anclado en la parte superior de la pantalla (sticky/fixed), siempre visible.
+
+### Contenido
+- **Foto del medicamento** (si el usuario la registró; si no, ícono genérico según la forma: pastilla, jarabe, inyección, gotas, etc.)
+- **Nombre del medicamento**
+- **Hora programada de la toma**
+- **Dosis** (ej. "1 tableta", "10 ml")
+
+### Botones de acción
+Tres botones grandes, de fácil toque, visibles sin necesidad de interacción adicional:
+- **Tomado**
+- **Omitido**
+- **Pospuesto**
+
+### Consideraciones de diseño
+- Botones con área táctil amplia (mínimo ~48dp de alto) por accesibilidad.
+- Texto grande y alto contraste, alineado con el requerimiento de accesibilidad del documento de especificaciones (sección 3.3).
+- Si no hay una próxima toma pendiente (ej. ya se tomaron todas las del día), la tarjeta debe indicarlo con un mensaje claro (ej. "No tienes tomas pendientes por ahora") en lugar de quedar vacía.
+- Una toma que no se responde vence 1 minuto después de su hora y se registra automáticamente como omitida (`004-database-design.md`, sección 3.6): en ese momento la tarjeta avanza a la siguiente toma vigente. La toma vencida no desaparece — baja a la lista de la sección 3.2 con estado "omitida (vencida)" y **sigue siendo confirmable** desde ahí si el usuario la toma tarde.
+
+---
+
+## 4. Zona scrolleable
+
+Todo lo que está debajo de la tarjeta fija se desplaza junto en un solo scroll vertical.
+
+### 3.1 Indicador de adherencia
+
+Ubicado inmediatamente debajo de la tarjeta de próxima toma.
+
+- Resumen simple y no invasivo (ej. porcentaje de adherencia semanal, o racha de días completos).
+- No debe mostrar el detalle día por día aquí — eso corresponde a la vista de calendario/historial completo, fuera del alcance de esta pantalla.
+
+**Por qué:** funciona como refuerzo motivacional rápido, sin competir visualmente con la tarjeta de próxima toma ni con la lista de medicamentos.
+
+### 3.2 Lista de medicamentos tomados
+
+Debajo del indicador de adherencia, lista de tomas registradas, organizada como sigue:
+
+**Agrupación por fecha (separadores de sección):**
+- `Hoy`
+- `Ayer`
+- Para fechas anteriores: fecha explícita (ej. `Lunes, 15 de agosto`)
+
+**Por cada toma dentro de un grupo de fecha, mostrar:**
+- Nombre del medicamento
+- Hora de la toma
+- Estado (tomado / omitido / pospuesto / omitida-vencida), con indicador visual (ícono + color, no solo color, por accesibilidad para daltonismo)
+
+**Orden:**
+- Los grupos de fecha van de más reciente a más antiguo (Hoy → Ayer → fechas anteriores).
+- Dentro de cada grupo, las tomas se ordenan cronológicamente.
+
+**Por qué:** el separador por fecha permite that el usuario o cuidador ubique rápidamente el contexto temporal sin tener que interpretar fechas sueltas, y el orden descendente prioriza lo más reciente y relevante.
+
+---
+
+## 5. Resumen de jerarquía visual (de arriba hacia abajo)
+
+1. **[Fijo]** Saludo personalizado + indicador de progreso general del día
+2. **[Fijo]** Tarjeta de próxima toma (foto, nombre, hora, dosis, botones de acción)
+3. **[Scroll]** Indicador de adherencia (resumen)
+4. **[Scroll]** Lista de medicamentos tomados, agrupada por fecha (Hoy / Ayer / fecha específica)
+
+---
+
+## 6. Fuera de alcance para esta pantalla
+
+Para no saturar la Home, quedan fuera de esta vista (van en pantallas dedicadas):
+- Calendario de adherencia detallado (vista completa día por día)
+- Gráficas de tendencias
+- Reportes exportables en PDF
+- Alertas de interacciones medicamentosas
+- Gestión de inventario / recompra
+
+---
+
+## 7. Pendiente de definir
+
+- Comportamiento exacto cuando hay múltiples medicamentos programados a la misma hora (¿la tarjeta fija rota entre ellos, se apilan, o se resuelve de otra forma?)
+- Diseño de la tarjeta fija en modo "cuidador" con múltiples perfiles (si aplica en esta misma pantalla o se resuelve con un selector aparte)
+- Estado vacío de la lista de medicamentos (usuario nuevo sin historial)
