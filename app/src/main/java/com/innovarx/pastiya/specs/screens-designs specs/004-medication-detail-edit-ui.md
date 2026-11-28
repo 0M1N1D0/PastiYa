@@ -18,7 +18,8 @@ Mostrar toda la información de un medicamento ya registrado, y permitir modific
   - La tarjeta de "Próxima toma" en el Home (documento de Home, sección 3).
   - La lista de medicamentos tomados en el Home (documento de Home, sección 4.2).
   - El detalle de un día en la vista de Historial de adherencia (documento de Historial, sección 5).
-  - Una futura lista general de "Mis medicamentos" (fuera del alcance de este documento, ver sección 8).
+  - La lista de la pestaña **Medicamentos** (`009-medications-list-ui.md`), que es el punto de entrada principal para modificar un medicamento, incluidos los archivados.
+  - El resumen por medicamento de la pestaña **Avance** (`010-progress-ui.md`, sección 3.4).
 
 ---
 
@@ -43,7 +44,7 @@ A diferencia del Registro (wizard de pasos), esta pantalla se presenta como una 
 - **Patrón de horario** configurado (fijo, irregular o PRN), descrito en lenguaje simple (ej. "Cada 8 horas" o "Lunes, miércoles y viernes a las 9:00 am")
 - **Notas** (instrucciones especiales, si se registraron)
 - **Duración del tratamiento** (fecha de inicio, y fecha de fin si aplica)
-- **Racha o adherencia reciente de este medicamento en particular** (ej. "Tomado a tiempo 5 de los últimos 7 días")
+- **Adherencia reciente de este medicamento en particular** (ej. "Tomaste 12 de 14 tomas en los últimos 7 días"), calculada con la misma regla que la pestaña Avance (`010-progress-ui.md`, sección 2)
 
 **Por qué incluir la adherencia reciente aquí y no solo en el Historial general:** el Historial (documento aparte) muestra la adherencia agregada de todos los medicamentos por día; esta pantalla es el lugar donde el usuario evalúa un medicamento específico, así que mostrar su propia racha en contexto responde directamente a la pregunta "¿cómo voy con este medicamento en particular?", sin que el usuario tenga que ir a buscarlo en otra pantalla.
 
@@ -67,7 +68,9 @@ Botones **"Guardar cambios"** y **"Cancelar"** fijos en la parte inferior mientr
 
 **Por qué no advertir cambios campo por campo:** los cambios solo se aplican al tocar "Guardar cambios"; si el usuario cancela, se descartan. Esto evita ediciones accidentales a medio terminar.
 
-### 5.1 Lo único que no es editable: las fechas de auditoría
+### 5.1 Lo que no es editable: las fechas de auditoría y el perfil dueño
+
+El **perfil** al que pertenece el medicamento tampoco es un dato del formulario. No se captura en el Registro (el medicamento se crea en el perfil activo) y no se puede cambiar después (`004-database-design.md`, sección 5.2). Si se registró en el perfil equivocado, se elimina y se vuelve a registrar (sección 7).
 
 **Fecha de creación** y **fecha de última modificación** son metadatos internos que la app fija sola (`created_at` / `updated_at`, `004-database-design.md` sección 3.3) — no aparecen como campos en el formulario de edición, y ninguna acción del usuario puede alterarlos. "Fecha de inicio del tratamiento" y "fecha de fin" (sección 3, Registro) sí son datos del usuario y sí son editables; no deben confundirse con estas dos.
 
@@ -104,7 +107,7 @@ Al tocar "Eliminar / Archivar medicamento", presentar dos opciones diferenciadas
 
 ## 8. Fuera de alcance para esta pantalla
 
-- Lista general de "Mis medicamentos" (pantalla de listado desde la cual también podría accederse aquí) — se asume como punto de entrada existente en otro lugar de la navegación, pero no se especifica en este documento.
+- Lista general de "Mis medicamentos" — especificada en su propio documento, `009-medications-list-ui.md` (pestaña Medicamentos).
 - Control de inventario / recompra — Premium, sección 3.1 de especificaciones.
 - Detección de interacciones con otros medicamentos registrados — Premium, sección 3.1.
 
@@ -114,4 +117,4 @@ Al tocar "Eliminar / Archivar medicamento", presentar dos opciones diferenciadas
 
 - Si "Archivar" permite reactivar el medicamento después, y cómo se retoma su horario al hacerlo.
 - Comportamiento cuando el medicamento eliminado pertenece a un perfil gestionado en modo cuidador (sección 3.2 de especificaciones): ¿requiere alguna confirmación o notificación adicional al paciente vinculado?
-- Si existe una pantalla de listado "Mis medicamentos" en el MVP, o si el único acceso a esta vista es a través del Home y el Historial.
+- ~~Si existe una pantalla de listado "Mis medicamentos" en el MVP~~ — **Resuelto (2026-11-28):** sí, es la pestaña Medicamentos (`009-medications-list-ui.md`, `007-navigation-ui.md` sección 3).

@@ -18,19 +18,22 @@ Reemplaza el contenido normal de la zona fija y la zona scrolleable (documento d
 
 ### 2.1 Zona fija
 - El saludo personalizado se mantiene ("Hola, María"), ya que sigue orientando al usuario en su espacio.
-- El indicador de progreso general del día **no se muestra** (no hay nada que contar todavía). En su lugar, un mensaje breve de bienvenida (ej. "Aún no tienes medicamentos registrados").
+- Debajo del saludo, una línea de contexto distinta a la del Home con datos (ej. "Empecemos a cuidar tu salud").
+- El indicador de progreso general del día **no se muestra** (no hay nada que contar todavía), ni siquiera como "0 de 0". En su lugar, un mensaje breve de bienvenida (ej. "Aún no tienes medicamentos registrados"), en una tarjeta del mismo tamaño que la del progreso, con un ícono de reloj.
 - La tarjeta de "Próxima toma" se reemplaza por una **tarjeta de invitación a registrar el primer medicamento**, con el mismo tamaño y jerarquía visual que ocuparía normalmente esa tarjeta.
 
 ### 2.2 Contenido de la tarjeta de invitación
-- Ícono o ilustración simple relacionada con medicamentos (no una foto genérica de medicamento, para no confundir con un registro real).
-- Texto breve explicando el valor de la app (ej. "Registra tu primer medicamento para empezar a recibir recordatorios").
+- Ícono o ilustración simple relacionada con medicamentos (no una foto genérica de medicamento, para no confundir con un registro real). La ilustración no lleva un "+" propio ni ningún otro elemento que parezca tocable: la única acción es el botón.
+- Título "Registra tu primer medicamento" y un texto breve explicando el valor de la app (ej. "Agrega tu primer medicamento para empezar a recibir recordatorios a tiempo").
 - Botón de acción principal: **"Agregar medicamento"**, que lleva directo al primer paso del flujo de Registro (documento de Registro, sección 3).
 
 **Por qué reemplazar la tarjeta y no solo ocultarla:** dejar un espacio vacío donde normalmente va la acción más importante de la pantalla (documento de Home, sección 3) comunicaría que algo falta o está roto, en vez de comunicar que es simplemente el punto de partida. Convertir ese mismo espacio en la invitación a registrar mantiene la misma jerarquía visual — "aquí va lo más importante" — solo que la acción más importante en este momento es registrar, no confirmar una toma.
 
 ### 2.3 Zona scrolleable
 - El indicador de adherencia (documento de Home, sección 4.1) no se muestra — no hay datos de adherencia que resumir todavía.
-- La lista de medicamentos tomados se reemplaza por un mensaje simple y corto (ej. "Aquí verás tu historial una vez que registres tu primer medicamento"), sin ilustración adicional para no duplicar la atención que ya está puesta en la tarjeta de invitación de la zona fija.
+- La lista de medicamentos tomados se reemplaza por un mensaje simple y corto (ej. "Aquí verás tu historial una vez que registres tu primer medicamento"), en una tarjeta sin ilustración, sin ícono y sin chips de estado de ejemplo, para no duplicar la atención que ya está puesta en la tarjeta de invitación de la zona fija.
+
+Referencia visual: `referencias/home-estado-inicial.png`.
 
 **Por qué no repetir la ilustración abajo:** la tarjeta de invitación en la zona fija ya es la acción principal de la pantalla; agregar una segunda ilustración similar en la zona scrolleable competiría por atención sin aportar una acción adicional, y el usuario ya tiene claro qué hacer desde la parte fija.
 
@@ -76,4 +79,4 @@ Si un usuario nuevo llega al Historial (documento de Historial) antes de registr
 
 - Si existe una secuencia de bienvenida/onboarding antes de llegar al Home vacío, o si el registro del primer medicamento es la única guía inicial.
 - Si el estado vacío del modo cuidador (perfil sin pacientes vinculados) sigue el mismo patrón de tarjeta de invitación, y qué acción reemplazaría a "Agregar medicamento" en ese caso (ej. "Vincular paciente").
-- Si se debe registrar de alguna forma que un usuario "nunca ha registrado nada" vs. "registró y luego eliminó todo", ya que ambos casos producen un Home visualmente vacío pero podrían requerir mensajes distintos. Con eliminación en cascada (`004-database-design.md`, sección 3.5), el esquema no puede distinguir ambos casos por sí solo — haría falta un campo adicional (ej. un flag en `app_settings`) para registrar que alguna vez existió un medicamento.
+- ~~Si se debe distinguir "nunca ha registrado nada" de "registró y luego eliminó todo"~~ — **Resuelto (2026-11-28):** no se distingue. Ambos casos muestran el mismo estado vacío de este documento, y no se agrega ningún campo al esquema. Eliminar es una acción total e irreversible pensada para altas hechas por error (`004-database-design.md`, sección 3.5), así que volver al punto de partida es el resultado esperado, y la invitación a "Agregar medicamento" es igual de válida en los dos casos.

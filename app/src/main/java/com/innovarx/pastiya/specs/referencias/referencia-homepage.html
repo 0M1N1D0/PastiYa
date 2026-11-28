@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --p50:#ECF3FE; --p100:#D3E3FD; --p300:#A3C2F5; --p500:#6394E3; --p600:#266BD9; --p700:#2E4F84; --p900:#172C4F;
+    --m100:#D7F4EA; --m500:#4DCBA1; --mt:#197657;
+    --a50:#FEF5E7; --a100:#FBE7C5; --a500:#EFA939; --at:#915D08;
+    --r50:#FDECED; --r100:#FBD0D1; --r300:#EF8F93; --r500:#DF494E; --rt:#A51D22;
+    --n0:#FFFFFF; --n50:#F4F6FA; --n100:#E8EBF3; --n300:#C3C8D5; --n500:#858EA3; --n700:#4E5974; --n900:#1D2434;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:432px; height:911px; overflow:hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Roboto, sans-serif;
+    color: var(--n900);
+    background: linear-gradient(180deg, #E3EEFD 0%, var(--p50) 35%, var(--p50) 100%);
+    position: relative; -webkit-font-smoothing: antialiased;
+  }
+  .status { height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 22px 0 27px; font-weight:600; font-size:15.5px; }
+  .status .icons { display:flex; gap:5px; align-items:center; }
+  .content { padding:0 16px; }
+
+  header { padding: 2px 6px 0; }
+  h1 { font-size:27px; font-weight:700; color:var(--p900); letter-spacing:-0.3px; }
+  .sub { margin-top:2px; font-size:15px; color:var(--n700); }
+
+  .card { background:var(--n0); border-radius:16px; box-shadow: 0 2px 8px rgba(23,44,79,.08); }
+
+  /* Progreso del día */
+  .progress { margin-top:12px; padding:12px 14px; display:flex; gap:14px; align-items:center; background:rgba(255,255,255,.85); }
+  .ring { position:relative; width:72px; height:72px; flex:none; }
+  .ring .lbl { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .ring .big { font-size:16px; font-weight:700; color:var(--p900); }
+  .ring .pct { font-size:11px; color:var(--n700); }
+  .ptext { font-size:15px; color:var(--p900); line-height:1.25; }
+  .ptext b { font-weight:700; }
+  .dots { margin-top:8px; display:flex; gap:6px; }
+  .dot { width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .dot.ok { background:var(--m500); }
+  .dot.pend { background:var(--p100); border:1.6px dashed var(--p500); }
+
+  /* Próxima toma */
+  .next { margin-top:12px; border-radius:24px; padding:14px 14px 14px; box-shadow: 0 4px 16px rgba(23,44,79,.15); }
+  .nexthead { display:flex; align-items:center; gap:8px; color:var(--p600); font-size:13px; font-weight:700; letter-spacing:1.1px; }
+  .time { margin-left:auto; background:var(--p100); color:var(--p900); font-weight:700; font-size:16px; letter-spacing:0; padding:5px 13px; border-radius:999px; }
+  .nextbody { margin-top:10px; display:flex; gap:14px; align-items:center; }
+  .photo { width:96px; height:84px; border-radius:16px; background:#EEF0F4; display:flex; align-items:center; justify-content:center; flex:none; }
+  .nname { font-size:21px; font-weight:700; color:var(--p900); }
+  .ndose { margin-top:4px; font-size:15px; color:var(--n700); }
+  .nsched { margin-top:6px; font-size:12.5px; color:var(--p700); display:flex; align-items:center; gap:5px; }
+  .btns { margin-top:14px; display:flex; gap:8px; }
+  .btn { flex:1; height:50px; border-radius:999px; display:flex; align-items:center; justify-content:center; gap:7px; font-size:15.5px; font-weight:700; }
+  .btn.ok { background:var(--m100); color:var(--mt); border:1.5px solid #BDEBDA; }
+  .btn.skip { background:var(--r50); color:var(--rt); border:1.5px solid var(--r100); }
+  .btn.snooze { background:var(--a50); color:var(--at); border:1.5px solid var(--a100); }
+
+  /* Mi adherencia */
+  .adh { margin-top:12px; padding:12px 14px 12px; }
+  .sec { display:flex; align-items:center; gap:9px; color:var(--p600); font-size:13px; font-weight:700; letter-spacing:1.1px; }
+  .adhbody { margin-top:8px; display:flex; gap:14px; align-items:center; }
+  .adhring { position:relative; width:66px; height:66px; flex:none; }
+  .adhring span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; color:var(--p900); }
+  .adhtext { flex:1; border-left:1px solid var(--n100); padding-left:14px; }
+  .adhtext .t { font-size:15px; font-weight:700; color:var(--p900); }
+  .adhtext .s { font-size:12.5px; color:var(--n700); margin-top:1px; }
+  .week { margin-top:7px; display:flex; justify-content:space-between; }
+  .day { display:flex; flex-direction:column; align-items:center; gap:3px; width:26px; font-size:11.5px; font-weight:600; color:var(--p700); }
+  .day.today { color:var(--p600); font-weight:800; }
+  .dic { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .dic.full { background:var(--m500); }
+  .dic.part { background:var(--a100); }
+  .dic.cur  { background:var(--p100); box-shadow: 0 0 0 1.6px var(--p500); }
+
+  /* Lista */
+  .list { margin-top:12px; padding:12px 10px 0; }
+  .list .sec { padding:0 4px; }
+  .chipdate { display:inline-block; margin:9px 2px 6px; background:var(--p100); color:var(--p900); font-size:13px; font-weight:700; padding:3px 12px; border-radius:999px; }
+  .row { display:flex; align-items:center; gap:8px; padding:5px 6px; border:1px solid var(--n100); border-radius:12px; margin-bottom:5px; }
+  .thumb { width:40px; height:40px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .rinfo { flex:1; min-width:0; }
+  .rname { white-space:nowrap; font-size:14px; font-weight:600; color:var(--p900); }
+  .rdose { font-size:12px; color:var(--n700); }
+  .rtime { flex:none; font-size:12px; color:var(--n700); width:52px; text-align:right; }
+  .chip { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; padding:4px 9px 4px 6px; border-radius:999px; flex:none; }
+  .chip.ok { background:var(--m100); color:var(--mt); }
+  .chip.skip { background:var(--r100); color:var(--rt); }
+
+  nav {
+    position:absolute; z-index:2; left:12px; right:12px; bottom:0; height:84px;
+    background:var(--n0); border-radius:22px 22px 0 0; box-shadow: 0 -4px 16px rgba(23,44,79,.08);
+    display:flex; justify-content:space-around; padding-top:10px;
+  }
+  .tab { width:76px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11.5px; color:var(--n700); }
+  .tab.on { color:var(--p600); font-weight:700; }
+  .homebar { position:absolute; z-index:3; bottom:8px; left:50%; transform:translateX(-50%); width:136px; height:5px; border-radius:3px; background:#111; }
+</style>
+</head>
+<body>
+
+<div class="status">
+  <span>9:41</span>
+  <span class="icons">
+    <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#111"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#111"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#111"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#111"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 L5.6 9 A3.4 3.4 0 0 1 10.4 9 Z" fill="#111"/><path d="M3.4 6.8 A6.6 6.6 0 0 1 12.6 6.8 L11.2 8.2 A4.6 4.6 0 0 0 4.8 8.2 Z" fill="#111"/><path d="M1 4.4 A10 10 0 0 1 15 4.4 L13.6 5.8 A8 8 0 0 0 2.4 5.8 Z" fill="#111"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#111" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#111"/><rect x="24.5" y="4.5" width="2" height="4" rx="1" fill="#111" opacity=".4"/></svg>
+  </span>
+</div>
+
+<div class="content">
+  <header>
+    <h1>Hola, María 👋</h1>
+    <p class="sub">Así va tu día hoy</p>
+  </header>
+
+  <!-- 001 §1: progreso del día. 3 TAKEN de 7 programadas (PRN excluidas). Pendientes en primario (003-design §3). -->
+  <div class="card progress">
+    <div class="ring">
+      <svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="none" stroke="#D7F4EA" stroke-width="7"/><circle cx="36" cy="36" r="31" fill="none" stroke="#4DCBA1" stroke-width="7" stroke-linecap="round" stroke-dasharray="83.5 194.8" transform="rotate(-90 36 36)"/></svg>
+      <div class="lbl"><span class="big">3 de 7</span><span class="pct">(43%)</span></div>
+    </div>
+    <div>
+      <div class="ptext"><b>3 de 7</b> medicamentos<br>tomados hoy</div>
+      <div class="dots">
+        <span class="dot ok"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="dot ok"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="dot ok"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="dot pend"></span><span class="dot pend"></span><span class="dot pend"></span><span class="dot pend"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 001 §3: próxima toma vigente (Vitamina D, todos los días 1:00 pm). Dosis una sola vez. -->
+  <div class="card next">
+    <div class="nexthead">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#266BD9" stroke-width="2.2"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5.5l3.5 2"/></svg>
+      PRÓXIMA TOMA
+      <span class="time">1:00 PM</span>
+    </div>
+    <div class="nextbody">
+      <div class="photo">
+        <svg width="70" height="62" viewBox="0 0 44 40"><ellipse cx="22" cy="31" rx="12" ry="2.6" fill="#172C4F" opacity=".12"/><g transform="rotate(-25 22 20)"><ellipse cx="22" cy="20" rx="12" ry="7" fill="#E9B52A"/><ellipse cx="22" cy="20" rx="12" ry="7" fill="none" stroke="#C99212" stroke-width="1"/><ellipse cx="17.5" cy="17.3" rx="5.5" ry="1.7" fill="#FFF4C8" opacity=".85"/></g></svg>
+      </div>
+      <div>
+        <div class="nname">Vitamina D 1000 UI</div>
+        <div class="ndose">1 cápsula</div>
+        <div class="nsched"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2E4F84" stroke-width="2.4"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Todos los días</div>
+      </div>
+    </div>
+    <div class="btns">
+      <div class="btn ok"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4DCBA1"/><path d="M5.8 10.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Tomado</div>
+      <div class="btn skip"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#DF494E"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Omitido</div>
+      <div class="btn snooze"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#EFA939"/><path d="M10 5.5V10l3 2" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>Pospuesto</div>
+    </div>
+  </div>
+
+  <!-- 001 §4.1 / 010 §2: TAKEN ÷ resueltas, últimos 7 días (45/48 = 94%). Sin detalle día por día (001 §4.1). -->
+  <div class="card adh">
+    <div class="sec">
+      <svg width="22" height="16" viewBox="0 0 24 16" fill="none" stroke="#266BD9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l6-6 4 3 8-8"/><path d="M15 2h5v5"/></svg>
+      MI ADHERENCIA
+    </div>
+    <div class="adhbody">
+      <div class="adhring">
+        <svg width="66" height="66" viewBox="0 0 66 66"><circle cx="33" cy="33" r="28" fill="none" stroke="#D7F4EA" stroke-width="7"/><circle cx="33" cy="33" r="28" fill="none" stroke="#4DCBA1" stroke-width="7" stroke-linecap="round" stroke-dasharray="165.4 175.9" transform="rotate(-90 33 33)"/></svg>
+        <span>94%</span>
+      </div>
+      <div class="adhtext">
+        <div class="t">¡Vas muy bien!</div>
+        <div class="s">Tomaste 45 de 48 tomas en los últimos 7 días</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 001 §4.2: agrupado por fecha, orden cronológico dentro del grupo. -->
+  <div class="card list">
+    <div class="sec">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#266BD9" stroke-width="2.2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      MEDICAMENTOS TOMADOS
+    </div>
+    <span class="chipdate">Hoy</span>
+    <div class="row">
+      <div class="thumb" style="background:#DCE8FB"><svg width="32" height="32" viewBox="0 0 44 44"><g transform="rotate(-30 22 22)"><path d="M12 15 h10 v14 h-10 a7 7 0 0 1 0 -14z" fill="#3C7BE0"/><path d="M22 15 h10 a7 7 0 0 1 0 14 h-10z" fill="#FAFBFE"/></g></svg></div>
+      <div class="rinfo"><div class="rname">Amoxicilina 500 mg</div><div class="rdose">1 cápsula</div></div>
+      <div class="rtime">7:00 AM</div>
+      <div class="chip ok"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4DCBA1"/><path d="M5.8 10.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Tomado</div>
+      <svg width="8" height="13" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="#266BD9" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="row">
+      <div class="thumb" style="background:#DCE8FB"><svg width="32" height="32" viewBox="0 0 44 44"><rect x="8" y="16" width="28" height="12" rx="6" fill="#FFFFFF"/></svg></div>
+      <div class="rinfo"><div class="rname">Paracetamol 500 mg</div><div class="rdose">1 tableta</div></div>
+      <div class="rtime">8:00 AM</div>
+      <div class="chip ok"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4DCBA1"/><path d="M5.8 10.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Tomado</div>
+      <svg width="8" height="13" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="#266BD9" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="row">
+      <div class="thumb" style="background:#EEF0F4"><svg width="32" height="32" viewBox="0 0 44 44"><rect x="18" y="5" width="8" height="5" rx="1.2" fill="#3A3A3A"/><path d="M16 12 h12 v3 q3 2 3 6 v13 a3 3 0 0 1 -3 3 h-12 a3 3 0 0 1 -3 -3 v-13 q0-4 3-6z" fill="#C0631E"/><rect x="15.5" y="22" width="13" height="8" rx="1" fill="#F3E3C9"/></svg></div>
+      <div class="rinfo"><div class="rname">Loratadina 10 mg</div><div class="rdose">10 ml</div></div>
+      <div class="rtime">8:00 AM</div>
+      <div class="chip ok"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4DCBA1"/><path d="M5.8 10.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Tomado</div>
+      <svg width="8" height="13" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="#266BD9" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <span class="chipdate">Ayer</span>
+    <div class="row">
+      <div class="thumb" style="background:#F8DDE6"><svg width="32" height="32" viewBox="0 0 44 44"><circle cx="22" cy="22" r="9" fill="#FFFFFF"/><path d="M15.5 22h13" stroke="#E2C2CE" stroke-width="1.3"/></svg></div>
+      <div class="rinfo"><div class="rname">Ibuprofeno 400 mg</div><div class="rdose">1 tableta</div></div>
+      <div class="rtime">6:00 AM</div>
+      <div class="chip ok"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#4DCBA1"/><path d="M5.8 10.3l2.8 2.8 5.4-5.8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Tomado</div>
+      <svg width="8" height="13" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="#266BD9" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="row">
+      <div class="thumb" style="background:#DCE8FB"><svg width="32" height="32" viewBox="0 0 44 44"><g transform="rotate(-30 22 22)"><path d="M12 15 h10 v14 h-10 a7 7 0 0 1 0 -14z" fill="#3C7BE0"/><path d="M22 15 h10 a7 7 0 0 1 0 14 h-10z" fill="#FAFBFE"/></g></svg></div>
+      <div class="rinfo"><div class="rname">Amoxicilina 500 mg</div><div class="rdose">1 cápsula</div></div>
+      <div class="rtime">7:00 AM</div>
+      <div class="chip skip"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#DF494E"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>Omitido</div>
+      <svg width="8" height="13" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" stroke="#266BD9" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <div class="tab on">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="#266BD9"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6h-6v6H4.5a1 1 0 0 1-1-1z"/></svg>
+    Inicio
+  </div>
+  <div class="tab">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4E5974" stroke-width="1.8"><g transform="rotate(-45 12 12)"><rect x="2.5" y="7.5" width="19" height="9" rx="4.5"/><path d="M12 7.5v9"/></g></svg>
+    Medicamentos
+  </div>
+  <div class="tab">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4E5974" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="14" r=".8" fill="#4E5974"/><circle cx="12" cy="14" r=".8" fill="#4E5974"/><circle cx="16" cy="14" r=".8" fill="#4E5974"/><circle cx="8" cy="17.5" r=".8" fill="#4E5974"/><circle cx="12" cy="17.5" r=".8" fill="#4E5974"/></svg>
+    Calendario
+  </div>
+  <div class="tab">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4E5974" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 7-8"/><path d="M14.5 7H19v4.5"/><path d="M3 21h18"/></svg>
+    Avance
+  </div>
+  <div class="tab">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="#4E5974"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    Más
+  </div>
+</nav>
+<div class="homebar"></div>
+
+</body>
+</html>

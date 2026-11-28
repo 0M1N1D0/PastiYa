@@ -1,5 +1,7 @@
 # PastiYa — UI de Historial de Adherencia (Calendario)
 
+> En la barra de navegación esta pantalla corresponde a la pestaña **"Calendario"** (`007-navigation-ui.md`, sección 3).
+
 Guía de referencia para la implementación de la pantalla de historial de adherencia, funcionalidad indispensable del MVP (sección 2.5 de especificaciones) y explícitamente excluida del Home (secciones 4.1 y 6 del documento de Home).
 
 ---
@@ -14,7 +16,7 @@ Dar al usuario y a su cuidador una vista completa, día por día, de qué tan bi
 
 ## 2. Punto de entrada
 
-- Acceso desde el **indicador de adherencia** en el Home (sección 3.1 del documento de Home), que funciona como resumen rápido y enlace hacia esta vista completa.
+- Acceso desde el **indicador de adherencia** en el Home (sección 4.1 del documento de Home), que funciona como resumen rápido y enlace hacia esta vista completa.
 - Posible acceso también desde un menú de navegación principal, para consulta directa sin pasar por el Home.
 
 ---
@@ -36,7 +38,7 @@ Dar al usuario y a su cuidador una vista completa, día por día, de qué tan bi
 - Cada celda representa un día e incluye un indicador visual de estado.
 
 ### 4.2 Estados por día
-- **Completo**: todas las tomas programadas del día fueron confirmadas como "Tomado".
+- **Completo**: todas las tomas programadas del día fueron confirmadas como "Tomado". Las tomas PRN no cuentan como "programadas" y no entran en este cálculo (`004-database-design.md`, sección 3.7); un día con solo un PRN tomado y ningún medicamento programado cae en "Sin datos".
 - **Parcial**: al menos una toma confirmada y al menos una omitida, vencida sin registro, o pospuesta.
 - **En curso**: es el día de hoy y todavía hay al menos una toma **vigente** — su hora aún no pasa, o pasó hace menos de un minuto, o está pospuesta y su nuevo aviso todavía no llega. Una vez que ya no queda ninguna toma vigente (todas fueron confirmadas, omitidas o vencieron), el día toma de inmediato su estado final (Completo / Parcial / Omitido), sin esperar a que cambie el día.
 - **Omitido**: ninguna toma del día fue confirmada, y ya no queda ninguna vigente (o el día ya pasó).
@@ -67,7 +69,9 @@ El nombre, forma y dosis mostrados son siempre los **actuales** del medicamento 
 
 ---
 
-## 6. Modo cuidador (si el perfil es de cuidador)
+## 6. Modo cuidador (si el perfil es de cuidador) — `[Fase 2 · Premium]`
+
+`001-PastiYa_Especificaciones.md` (sección 3.2) clasifica el modo cuidador como Premium. Esta sección se especifica en detalle desde ahora, junto con el resto de la pantalla, para que el diseño del calendario no tenga que rediseñarse cuando el modo cuidador se active — pero no se construye en el MVP.
 
 - Si el usuario administra **perfiles múltiples** (sección 3.2 de especificaciones), esta pantalla debe mostrar un **selector de paciente** en la parte superior, antes del calendario.
 - El calendario y el detalle del día se filtran siempre por el perfil seleccionado; no se mezclan datos de distintos pacientes en una misma vista.
@@ -79,7 +83,8 @@ El nombre, forma y dosis mostrados son siempre los **actuales** del medicamento 
 ## 7. Fuera de alcance para esta pantalla
 
 - **Gráficas de tendencias** (por mes, por medicamento) — Premium, sección 3.5. Esta pantalla muestra estado diario, no tendencias agregadas en gráfica.
-- **Reporte exportable en PDF para el médico** — Premium, sección 3.1. Esta pantalla puede ser el punto de origen de un botón "Exportar", pero la generación del PDF en sí queda fuera del MVP.
+- **Reporte exportable en PDF para el médico** — Premium, sección 3.1. Cuando exista, su botón "Exportar" vivirá en la pestaña Avance (`010-progress-ui.md`, sección 6), no en esta pantalla.
+- **Porcentajes de adherencia, rachas y adherencia por medicamento** — MVP, pero en la pestaña Avance (`010-progress-ui.md`). Esta pantalla se limita al estado de cada día y al dato agregado del mes visible (sección 4.3).
 - **Alertas de interacciones medicamentosas** — Premium, sección 3.1.
 - **Control de inventario** — Premium, sección 3.1.
 

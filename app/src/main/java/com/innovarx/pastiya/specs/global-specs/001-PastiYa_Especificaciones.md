@@ -33,15 +33,16 @@ Estas funcionalidades son indispensables para el lanzamiento inicial. Sin ellas,
 
 ### 2.3 Notificaciones persistentes
 - Alertas que no se descarten fácilmente (a diferencia de una notificación estándar)
-- Deben mantenerse visibles/repetirse hasta que el usuario responda
+- Deben mantenerse visibles/repetirse hasta que el usuario responda, aunque la toma ya se haya registrado como omitida por falta de respuesta. Como tope, se retiran al llegar la siguiente toma del mismo medicamento o al terminar el día (ver `004-database-design.md`, secciones 3.6 y 5.7)
 
 ### 2.4 Confirmación de toma
 - Botones de acción rápida: **Tomado** / **Omitido** / **Pospuesto**
-- Accesibles directamente desde la notificación
+- Accesibles directamente desde la notificación ("Pospuesto" no se ofrece si la toma ya se pospuso 3 veces o ya venció; contrato completo en `004-database-design.md`, sección 5.7)
 - Si el usuario no responde dentro de un breve margen de gracia tras la hora programada, la toma se registra automáticamente como omitida; aun así, sigue pudiendo confirmarse después si el usuario la toma tarde (ver `004-database-design.md`, sección 3.6).
 
 ### 2.5 Historial de adherencia
 - Vista de calendario con estado diario (completo, parcial, en curso, omitido)
+- Resumen de avance con números simples: porcentaje de adherencia semanal y mensual, racha de días completos y adherencia por medicamento (pestaña "Avance", `010-progress-ui.md`). No incluye gráficas de tendencias ni el reporte en PDF, que siguen siendo Premium (secciones 3.1 y 3.5)
 - Visibilidad clara para el usuario o su cuidador
 
 ---
@@ -69,7 +70,7 @@ Estas funcionalidades están pensadas para el modelo de suscripción. Se agrupan
 - Respaldo de historial ante cambio de dispositivo
 
 ### 3.5 Estadísticas y extensiones
-- Gráficas de tendencias de adherencia (por mes, por medicamento)
+- Gráficas de tendencias de adherencia (por mes, por medicamento). Se suman a la pestaña "Avance", que en el MVP solo muestra números (sección 2.5)
 - Widgets personalizables
 - Integración con Wear OS para confirmar toma desde el smartwatch
 - Recordatorios geolocalizados (ej. aviso al salir de casa si olvidó llevar el medicamento)

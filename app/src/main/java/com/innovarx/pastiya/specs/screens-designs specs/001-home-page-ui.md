@@ -14,6 +14,15 @@ Elemento ubicado en la parte superior de la pantalla, antes de la tarjeta de pr�
 
 **Por qué:** un saludo personalizado genera cercanía y orienta al usuario de inmediato en que está en su espacio ("esto es mío"). El indicador de progreso da una vista general instantánea del día completo, complementando a la tarjeta de próxima toma, que solo muestra el siguiente medicamento pendiente — así el usuario entiende de un vistazo "cómo voy hoy" antes de bajar al detalle.
 
+### Diseño
+- Debajo del saludo, una línea de contexto (ej. "Así va tu día hoy").
+- El progreso va en una tarjeta con:
+  - Un anillo de progreso con "3 de 7" y el porcentaje.
+  - La frase "3 de 7 medicamentos tomados hoy".
+  - Una fila de puntos, uno por toma programada del día (sin PRN, `004-database-design.md` sección 3.7). Cada punto lleva el ícono y color del estado de la toma (`003-design.md`, sección 3). Las tomas aún pendientes van en `primario-100` con borde punteado `primario-500`, nunca en gris.
+
+Referencia visual: `referencias/referencia-homepage.png`.
+
 ### Consideraciones de diseño
 - Debe formar parte de la zona fija (no scrollea), junto con la tarjeta de próxima toma, ya que es información de contexto inmediato del día.
 - Texto grande y alto contraste, consistente con el resto de la zona fija.
@@ -43,6 +52,11 @@ Elemento anclado en la parte superior de la pantalla (sticky/fixed), siempre vis
 - **Hora programada de la toma**
 - **Dosis** (ej. "1 tableta", "10 ml")
 
+**Diseño:**
+- Encabezado "PRÓXIMA TOMA" con ícono de reloj, y la hora en un chip grande a la derecha.
+- La dosis aparece **una sola vez**, bajo el nombre.
+- Debajo de la dosis, una línea con el horario del medicamento (ej. "Todos los días").
+
 ### Botones de acción
 Tres botones grandes, de fácil toque, visibles sin necesidad de interacción adicional:
 - **Tomado**
@@ -53,7 +67,8 @@ Tres botones grandes, de fácil toque, visibles sin necesidad de interacción ad
 - Botones con área táctil amplia (mínimo ~48dp de alto) por accesibilidad.
 - Texto grande y alto contraste, alineado con el requerimiento de accesibilidad del documento de especificaciones (sección 3.3).
 - Si no hay una próxima toma pendiente (ej. ya se tomaron todas las del día), la tarjeta debe indicarlo con un mensaje claro (ej. "No tienes tomas pendientes por ahora") en lugar de quedar vacía.
-- Una toma que no se responde vence 1 minuto después de su hora y se registra automáticamente como omitida (`004-database-design.md`, sección 3.6): en ese momento la tarjeta avanza a la siguiente toma vigente. La toma vencida no desaparece — baja a la lista de la sección 3.2 con estado "omitida (vencida)" y **sigue siendo confirmable** desde ahí si el usuario la toma tarde.
+- Una toma que no se responde vence 1 minuto después de su hora y se registra automáticamente como omitida (`004-database-design.md`, sección 3.6): en ese momento la tarjeta avanza a la siguiente toma vigente. La toma vencida no desaparece — baja a la lista de la sección 4.2 con estado "omitida (vencida)" y **sigue siendo confirmable** desde ahí si el usuario la toma tarde.
+- "Pospuesto" se puede usar un máximo de **3 veces** por toma (`004-database-design.md`, sección 3.6). Al llegar al tope, el botón deja de mostrarse y solo quedan "Tomado" y "Omitido"; si tampoco se responde, la toma vence igual que cualquier otra y pasa a "omitida (vencida)".
 
 ---
 
@@ -61,16 +76,17 @@ Tres botones grandes, de fácil toque, visibles sin necesidad de interacción ad
 
 Todo lo que está debajo de la tarjeta fija se desplaza junto en un solo scroll vertical.
 
-### 3.1 Indicador de adherencia
+### 4.1 Indicador de adherencia
 
 Ubicado inmediatamente debajo de la tarjeta de próxima toma.
 
-- Resumen simple y no invasivo (ej. porcentaje de adherencia semanal, o racha de días completos).
+- Resumen simple y no invasivo (ej. porcentaje de adherencia semanal, o racha de días completos). Se calcula con la misma regla que la pestaña Avance (`010-progress-ui.md`, sección 2), para que ambos números coincidan siempre. El detalle completo vive en esa pestaña.
+- Diseño: un anillo con el porcentaje de los últimos 7 días, un mensaje breve de ánimo (ej. "¡Vas muy bien!") y el dato en palabras (ej. "Tomaste 45 de 48 tomas en los últimos 7 días"). Sin fila de días: eso es justo el detalle día por día que excluye este punto. El mensaje sigue las mismas reglas que en Avance: positivo o neutro, nunca una recomendación médica (`010-progress-ui.md`, sección 5).
 - No debe mostrar el detalle día por día aquí — eso corresponde a la vista de calendario/historial completo, fuera del alcance de esta pantalla.
 
 **Por qué:** funciona como refuerzo motivacional rápido, sin competir visualmente con la tarjeta de próxima toma ni con la lista de medicamentos.
 
-### 3.2 Lista de medicamentos tomados
+### 4.2 Lista de medicamentos tomados
 
 Debajo del indicador de adherencia, lista de tomas registradas, organizada como sigue:
 
@@ -80,9 +96,13 @@ Debajo del indicador de adherencia, lista de tomas registradas, organizada como 
 - Para fechas anteriores: fecha explícita (ej. `Lunes, 15 de agosto`)
 
 **Por cada toma dentro de un grupo de fecha, mostrar:**
-- Nombre del medicamento
+- Foto o ícono del medicamento, en miniatura
+- Nombre del medicamento y, debajo, la dosis
 - Hora de la toma
-- Estado (tomado / omitido / pospuesto / omitida-vencida), con indicador visual (ícono + color, no solo color, por accesibilidad para daltonismo)
+- Estado (tomado / omitido / pospuesto / omitida-vencida), con indicador visual (ícono + color, no solo color, por accesibilidad para daltonismo), en un chip con forma de cápsula
+- Chevron ">" que abre Detalle/Edición (`007-navigation-ui.md`, sección 5.2)
+
+Los separadores de fecha ("Hoy", "Ayer", ...) van como chips `primario-100`.
 
 **Orden:**
 - Los grupos de fecha van de más reciente a más antiguo (Hoy → Ayer → fechas anteriores).

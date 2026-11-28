@@ -63,6 +63,8 @@ Todo literal de texto visible para el usuario **debe** declararse en `strings.xm
 
 Cada `feature` tendrá su propio archivo de recursos de strings cuando el volumen de literales lo justifique, evitando así un único archivo monolítico difícil de mantener a medida que la app crezca.
 
+El cambio manual de idioma (español/inglés), por encima del idioma del dispositivo que se usa por defecto, se expone al usuario en Ajustes y se persiste junto al resto de sus preferencias (`006-settings-ui.md`, sección 3.4; `004-database-design.md`, sección 5.8, campo `app_settings.app_language`).
+
 ---
 
 ## 6. Backend para el modo cuidador
@@ -92,7 +94,7 @@ El proyecto se organizará bajo el patrón **package by feature**, en contraposi
 ### 7.1 Estructura general propuesta
 
 ```
-com.pastiya.app/
+com.innovarx.pastiya/
 │
 ├── core/
 │   ├── di/                  # Módulos Hilt transversales (DB, network, etc.)
@@ -121,6 +123,16 @@ com.pastiya.app/
 │   └── presentation/
 │
 ├── feature_adherence_history/
+│   ├── data/
+│   ├── domain/
+│   └── presentation/
+│
+├── feature_profile/               # user_profile (MVP, 004-database-design.md sección 5.1)
+│   ├── data/
+│   ├── domain/
+│   └── presentation/
+│
+├── feature_settings/              # app_settings (MVP, 004-database-design.md sección 5.8)
 │   ├── data/
 │   ├── domain/
 │   └── presentation/

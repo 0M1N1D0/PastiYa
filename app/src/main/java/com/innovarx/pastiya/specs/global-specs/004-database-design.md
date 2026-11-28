@@ -11,7 +11,7 @@ Este documento define **todas las tablas necesarias para el MVP**, más las tabl
 **Se deriva de:**
 - `001-PastiYa_Especificaciones.md` — MVP (sección 2) y funciones Premium (sección 3).
 - `002-arquitectura.md` — Room como fuente de verdad offline-first, estructura *package by feature*, backend solo para modo cuidador.
-- `003-adherence-history-ui.md`, `004-medication-detail-edit-ui.md`, `005-empty-state-onboarding-ui.md`, `006-settings-ui.md`, `007-navigation-ui.md`, `008-onboarding-ui.md` — qué dato necesita cada pantalla.
+- `001-home-page-ui.md`, `002-medication-registration-ui.md`, `003-adherence-history-ui.md`, `004-medication-detail-edit-ui.md`, `005-empty-state-onboarding-ui.md`, `006-settings-ui.md`, `007-navigation-ui.md`, `008-onboarding-ui.md` — qué dato necesita cada pantalla.
 
 **Fuera de alcance:** el esquema de la API REST (FastAPI) del backend de sincronización, que corresponde a un documento de arquitectura de backend aparte; aquí solo se definen los campos locales que soportan esa sincronización (sección 7).
 
@@ -91,7 +91,7 @@ Ni `003-adherence-history-ui.md` (sección 4.2) ni la agregación diaria de la s
 
 **Quién escribe `MISSED`:** las consultas de la sección 8 **nunca confían en `status = 'PENDING'` a secas** — siempre evalúan el predicado de vigencia contra `:now`, así que la UI es correcta aunque ningún job haya corrido todavía. La escritura del estado es solo para convergencia y durabilidad:
 
-- **Primario:** la misma alarma de vencimiento (`AlarmManager`) que apaga la repetición de la notificación persistente en `deadline` (`reminder_alarm.is_active = false`, sección 5.7) escribe `status = 'MISSED'`.
+- **Primario:** la alarma de la toma (`AlarmManager`, sección 5.7) tiene un disparo en `deadline` que escribe `status = 'MISSED'`. Ese disparo **no** apaga la notificación persistente: la toma sigue siendo actuable, así que la notificación sigue repitiéndose (ver "Repetición de la notificación persistente", más abajo).
 - **Respaldo:** un barrido en el job de horizonte de `dose_event` (WorkManager, sección 11) y al abrir la app, para lo que la alarma perdió (dispositivo apagado, Doze, reinicio):
   ```sql
   UPDATE dose_event SET status = 'MISSED', updated_at = :now
@@ -101,7 +101,28 @@ Ni `003-adherence-history-ui.md` (sección 4.2) ni la agregación diaria de la s
   ```
   WorkManager tiene un mínimo periódico de 15 minutos, por lo que este barrido no puede ser el mecanismo canónico de vencimiento, solo su red de seguridad.
 
-**Consecuencia sobre la notificación persistente:** con `DOSE_GRACE_MINUTES = 1`, la ventana en la que la notificación de una toma puede repetirse es `[scheduled_at, scheduled_at + 1 min]`. `app_settings.reminder_repeat_minutes` (sección 5.8, default **5**) es mayor que esa ventana, así que con los defaults actuales **la notificación no alcanza a repetirse ni una vez** antes de que la toma se marque `MISSED`, aunque `001-PastiYa_Especificaciones.md` (sección 2.3) exija que se repita "hasta que el usuario responda". La toma sigue accionable desde el Home después de vencer, así que no se pierde funcionalidad, pero la perilla de repetición queda inerte con este valor de gracia — para que tenga efecto real, `reminder_repeat_minutes` debe ser menor que `DOSE_GRACE_MINUTES`. No se cambia ningún default en esta decisión; queda anotado como tensión en `contradicciones.md`, sección D.
+**Repetición de la notificación persistente (`contradicciones.md`, D1):** en una versión anterior la repetición se apagaba en `deadline`. Con `DOSE_GRACE_MINUTES = 1` y `app_settings.reminder_repeat_minutes = 5` (default), la notificación nunca llegaba a repetirse, lo que contradecía `001-PastiYa_Especificaciones.md` (sección 2.3: "repetirse hasta que el usuario responda") y `006-settings-ui.md` (sección 6).
+
+**Decisión (2026-11-28):** el default de `reminder_repeat_minutes` se queda en **5**. Vencimiento y repetición son **independientes**: el vencimiento (`MISSED`) es una regla del historial; la repetición es una regla de la notificación.
+
+- La notificación se muestra en `scheduled_at` (o `snoozed_until`) y se repite cada `reminder_repeat_minutes` mientras la toma no tenga respuesta, **incluso después de pasar a `MISSED`**.
+- La repetición termina, y `reminder_alarm.is_active` pasa a `false`, en cuanto ocurra lo primero de esto:
+  1. el usuario responde (Tomado / Omitido / Pospuesto, desde la notificación o desde la app);
+  2. se dispara la notificación de la siguiente toma programada del mismo medicamento, que reemplaza a la anterior;
+  3. termina el día local de la toma (medianoche de `scheduled_date`).
+
+  Al terminar por (2) o (3), la notificación se retira, pero la toma `MISSED` sigue confirmable desde el Home (`001-home-page-ui.md`, sección 4.2).
+- "Pospuesto" silencia la notificación hasta `snoozed_until`; ahí vuelve a mostrarse y a repetirse con las mismas reglas.
+
+**Tope de `snooze_count` (`contradicciones.md`, A4):** ningún documento limitaba cuántas veces se puede posponer la misma toma, lo que dejaba sin definir qué pasa cuando el usuario pospone repetidamente sin nunca responder.
+
+**Decisión (2026-11-21):** una toma se puede posponer un máximo de **3 veces** (constante de dominio `MAX_SNOOZE_COUNT = 3`, mismo tratamiento que `DOSE_GRACE_MINUTES` — no es una opción de `app_settings`). Al llegar a `snooze_count = 3`, el botón "Pospuesto" deja de ofrecerse para esa toma — solo quedan "Tomado" y "Omitido" (`001-home-page-ui.md`, sección 3). No hay un estado ni comportamiento nuevo al alcanzar el tope: si de todas formas nadie responde, esa tercera posposición vence igual que cualquier otra `SNOOZED`, por la tabla de `deadline` de más arriba, y pasa a `MISSED`.
+
+### 3.7 Las tomas PRN no participan en la agregación diaria (Completo / Parcial / Omitido / Sin datos)
+
+Una toma PRN nace `TAKEN` (sección 3.6) sin `scheduled_at` programado contra el cual medir nada. Si entrara en el `total`/`TAKEN` de las agregaciones diarias de la sección 8, un día en el que el usuario solo tomó un PRN — sin ningún medicamento programado ese día — se pintaría **Completo**, lo cual no tiene sentido: no había nada programado que cumplir (`contradicciones.md`, A7).
+
+**Decisión (2026-09-03):** las consultas agregadas por día de la sección 8 (progreso del Home y estado del calendario) excluyen `source = 'PRN_MANUAL'` — una toma PRN nunca entra en el `total` ni en el conteo de `TAKEN` de esas agregaciones. Esto ya estaba implícito en `003-adherence-history-ui.md` (sección 4.2): "Completo" se define como "todas las tomas **programadas**", y una PRN no es programada. Consecuencia directa: un día con un único PRN tomado y ningún medicamento programado cae en **Sin datos** (ya definido como "sin medicamentos programados") — no hace falta un sexto estado. Las tomas PRN siguen apareciendo, sin filtrar, en las consultas de detalle no agregadas (lista del Home, detalle del día en el calendario); solo se excluyen del cálculo del estado/progreso del día.
 
 ---
 
@@ -140,6 +161,8 @@ Representa tanto al dueño de la cuenta (creado en `008-onboarding-ui.md`, secci
 | `created_at` | INTEGER | No | Epoch millis |
 | `updated_at` | INTEGER | No | Epoch millis |
 
+**Por qué `is_primary` (aquí) y `active_profile_id` (sección 5.8, `app_settings`) son MVP aunque el modo cuidador sea Premium/Fase 2 (`contradicciones.md`, B4):** ninguna de las dos columnas depende del backend de sincronización — son metadatos puramente locales. `is_primary` distingue al dueño de la cuenta desde el primer perfil que crea el onboarding (`008-onboarding-ui.md`, sección 3), antes de que exista ningún paciente vinculado; `active_profile_id` es solo "cuál de mis filas locales de `user_profile` estoy viendo ahora", útil incluso con un único perfil. Lo que sí requiere backend — y por eso queda en Fase 2 — es `caregiver_link` (sección 6.1): la tabla que vincula la cuenta de un cuidador con la de otro usuario en otro dispositivo.
+
 ### 5.2 `medication`
 
 | Campo | Tipo | Nulo | Descripción |
@@ -149,7 +172,7 @@ Representa tanto al dueño de la cuenta (creado en `008-onboarding-ui.md`, secci
 | `name` | TEXT | No | Nombre libre (`002-medication-registration-ui.md`, sección 3) |
 | `form` | TEXT (enum `MedicationForm`) | No | `PILL`, `SYRUP`, `INJECTION`, `DROPS`, `OTHER` |
 | `dose_amount` | REAL | No | Cantidad numérica |
-| `dose_unit` | TEXT (enum `DoseUnit`) | No | `TABLET`, `ML`, `UNIT`, `DROP`, `MG`, `OTHER` — la unidad depende de `form`, validado en la capa de dominio, no en la base de datos |
+| `dose_unit` | TEXT (enum `DoseUnit`) | No | `TABLET`, `CAPSULE`, `ML`, `UNIT`, `DROP`, `MG`, `OTHER` — la unidad depende de `form` (tabla de unidades permitidas abajo), validado en la capa de dominio, no en la base de datos |
 | `photo_uri` | TEXT | Sí | Foto del medicamento o caja |
 | `notes` | TEXT | Sí | Instrucciones especiales (`002-medication-registration-ui.md`, sección 5) |
 | `start_date` | TEXT | No | Fecha ISO `YYYY-MM-DD`, por defecto hoy |
@@ -158,7 +181,21 @@ Representa tanto al dueño de la cuenta (creado en `008-onboarding-ui.md`, secci
 | `created_at` | INTEGER | No | No editable por el usuario (sección 3.3) |
 | `updated_at` | INTEGER | No | No editable por el usuario; la escribe la capa de datos en cada guardado (sección 3.3) |
 
-**Todos los demás campos de esta tabla son editables** desde `004-medication-detail-edit-ui.md` (sección 5) una vez creado el registro.
+**Todos los demás campos de esta tabla son editables** desde `004-medication-detail-edit-ui.md` (sección 5) una vez creado el registro, **salvo `profile_id`**.
+
+**Un medicamento no cambia de perfil (`contradicciones.md`, D4):** `profile_id` se fija al crear el medicamento y no se puede modificar. No aparece en el formulario de edición. Esto es lo que hace segura la copia denormalizada de `dose_event.profile_id` (sección 5.6): como nunca cambia, no hay que actualizar N filas de historial. Si un medicamento se registró en el perfil equivocado, se elimina y se vuelve a registrar en el perfil correcto (sección 3.5).
+
+**Unidades de dosis permitidas por forma (`contradicciones.md`, D5):** `002-medication-registration-ui.md` (sección 3) pide adaptar la unidad a la forma elegida. Este mapeo lo aplica la capa de dominio (`MedicationForm.allowedDoseUnits`). La primera unidad de cada fila es la que el selector propone por defecto.
+
+| `form` | Unidades permitidas (la primera es el default) |
+|---|---|
+| `PILL` | `TABLET`, `CAPSULE`, `MG` |
+| `SYRUP` | `ML` |
+| `INJECTION` | `ML`, `UNIT` |
+| `DROPS` | `DROP`, `ML` |
+| `OTHER` | `OTHER`, `TABLET`, `CAPSULE`, `ML`, `UNIT`, `DROP`, `MG` |
+
+La forma `PILL` ("pastilla" en la UI) abarca tabletas y cápsulas; no hay una forma `CAPSULE` aparte. La cápsula es una **unidad** de dosis ("1 cápsula", como en `referencias/referencia-homepage.png`), no otra forma farmacéutica con su propio ícono o flujo.
 
 **Índices:** `(profile_id, status)` — consulta más frecuente: "medicamentos activos de este perfil" (usada por Home y por la generación del horizonte de `dose_event`).
 
@@ -211,13 +248,13 @@ Núcleo del historial de adherencia (`001-PastiYa_Especificaciones.md`, sección
 |---|---|---|---|
 | `id` | INTEGER PK | No | |
 | `medication_id` | INTEGER FK → `medication.id` (`CASCADE`) | No | |
-| `profile_id` | INTEGER FK → `user_profile.id` (`CASCADE`) | No | Denormalizado desde `medication.profile_id` para filtrar por paciente sin `JOIN` (`003-adherence-history-ui.md`, sección 6) |
+| `profile_id` | INTEGER FK → `user_profile.id` (`CASCADE`) | No | Denormalizado desde `medication.profile_id` para filtrar por paciente sin `JOIN` (`003-adherence-history-ui.md`, sección 6). Nunca se desincroniza porque `medication.profile_id` es inmutable (sección 5.2) |
 | `scheduled_at` | INTEGER | No | Epoch millis de la toma programada. En tomas `PRN` (sin horario), se fija igual al momento en que el usuario la registró manualmente |
 | `scheduled_date` | TEXT | No | Fecha local `YYYY-MM-DD`, derivada de `scheduled_at`; indexada para agrupar por día en Home y Historial |
 | `status` | TEXT (enum `DoseStatus`) | No | `PENDING`, `TAKEN`, `SKIPPED`, `SNOOZED`, `MISSED` (los tres primeros mapean directo a los botones de acción, `001-home-page-ui.md`, sección 3; `MISSED` lo escribe el sistema al vencer una `PENDING`/`SNOOZED` sin respuesta — sección 3.6) |
 | `acted_at` | INTEGER | Sí | Momento en que el usuario confirmó/omitió/pospuso; `NULL` en `MISSED`, porque nadie actuó. Una toma `MISSED` sigue siendo actuable: si el usuario la confirma después, pasa a `TAKEN` con `acted_at` real (sección 3.6) |
 | `snoozed_until` | INTEGER | Sí | Próximo recordatorio si `status = SNOOZED` |
-| `snooze_count` | INTEGER | No | Default `0`; cuántas veces se pospuso esta toma |
+| `snooze_count` | INTEGER | No | Default `0`; cuántas veces se pospuso esta toma. Tope de `MAX_SNOOZE_COUNT = 3` (sección 3.6): al llegar a 3, el botón "Pospuesto" deja de ofrecerse |
 | `source` | TEXT (enum `DoseSource`) | No | `SCHEDULED` (generada por el patrón de horario) o `PRN_MANUAL` (registrada a mano, `002-medication-registration-ui.md`, sección 4.3) |
 | `created_at` | INTEGER | No | No editable por el usuario (sección 3.3) |
 | `updated_at` | INTEGER | No | No editable por el usuario; se actualiza en cada cambio de `status` (sección 3.3) |
@@ -236,9 +273,17 @@ Enlaza cada `dose_event` con la alarma/tarea de notificación persistente (`001-
 | `id` | INTEGER PK | No | |
 | `dose_event_id` | INTEGER FK → `dose_event.id` (`CASCADE`), UNIQUE | No | Relación 1:1 |
 | `alarm_request_code` | INTEGER | No | Identificador único usado con `AlarmManager`/`WorkManager` |
-| `trigger_at` | INTEGER | No | Epoch millis del próximo disparo |
-| `repeat_interval_minutes` | INTEGER | Sí | Minutos entre repeticiones hasta que el usuario responda (notificación persistente) |
-| `is_active` | BOOLEAN | No | `false` una vez confirmada la toma, cancelada la alarma, o alcanzado el `deadline` de vencimiento (sección 3.6) — este último disparo es también el que escribe `dose_event.status = 'MISSED'` |
+| `trigger_at` | INTEGER | No | Epoch millis del próximo disparo: primero el aviso, luego el `deadline` (que escribe `MISSED`) y luego cada repetición |
+| `repeat_interval_minutes` | INTEGER | Sí | Minutos entre repeticiones. Es una **copia** de `app_settings.reminder_repeat_minutes` tomada al programar la alarma; `NULL` = sin repetición |
+| `is_active` | BOOLEAN | No | `false` cuando termina la repetición (el usuario responde, llega la siguiente toma del mismo medicamento o termina el día de la toma, sección 3.6) o cuando se cancela la alarma por una edición. Llegar al `deadline` **no** la desactiva |
+
+**Cuál intervalo de repetición gana (`contradicciones.md`, D2):** `app_settings.reminder_repeat_minutes` es la preferencia del usuario y sirve de default; `reminder_alarm.repeat_interval_minutes` es la copia congelada que usa cada alarma ya programada. Cambiar la preferencia en Ajustes afecta a las alarmas que se programen desde ese momento. Las alarmas ya activas conservan su copia.
+
+**Contrato de la notificación (`contradicciones.md`, D6):** `reminder_alarm` solo guarda el enlace a la toma (`dose_event_id`) y los tiempos de disparo. El contenido de la notificación se lee en vivo de `dose_event` + `medication` en cada disparo, sin snapshot, por la misma razón que el historial (sección 3.2):
+
+- **Contenido:** nombre del medicamento, dosis y hora programada (igual que la tarjeta de próxima toma, `001-home-page-ui.md`, sección 3).
+- **Acciones:** Tomado / Omitido / Pospuesto (`001-PastiYa_Especificaciones.md`, sección 2.4). "Pospuesto" no se ofrece si la toma ya llegó a `MAX_SNOOZE_COUNT` ni si ya está `MISSED`, porque posponer una toma ya vencida no tiene sentido. Las acciones escriben el mismo cambio de estado que los botones del Home.
+- **Al tocar el cuerpo** de la notificación, la app abre Inicio (`007-navigation-ui.md`, sección 9).
 | `created_at` | INTEGER | No | |
 | `updated_at` | INTEGER | No | |
 
@@ -249,12 +294,13 @@ Fila única (`id = 1` fijo) con las preferencias de `006-settings-ui.md`.
 | Campo | Tipo | Nulo | Descripción |
 |---|---|---|---|
 | `id` | INTEGER PK | No | Siempre `1` |
-| `font_size_level` | TEXT (enum `FontSizeLevel`) | No | `NORMAL`, `LARGE`, `EXTRA_LARGE` (sección 3.1) |
+| `font_size_level` | TEXT (enum `FontSizeLevel`) | No | `NORMAL`, `LARGE` — 2 niveles únicamente, alineado con las 2 escalas tipográficas de `003-design.md` (secciones 5.1 y 5.2; `contradicciones.md`, A5) |
 | `high_contrast_enabled` | BOOLEAN | No | Default `false` (sección 3.2) |
 | `voice_readout_enabled` | BOOLEAN | No | Default `false` (sección 3.3) |
+| `app_language` | TEXT (enum `AppLanguage`) | No | `SYSTEM`, `ES`, `EN` — default `SYSTEM` (sigue el idioma del dispositivo; cualquier idioma del sistema que no sea `ES`/`EN` cae a `ES`). `ES`/`EN` son la elección manual explícita del usuario (sección 3.4) |
 | `notification_sound_uri` | TEXT | Sí | Sección 6 |
 | `vibration_enabled` | BOOLEAN | No | Default `true` |
-| `reminder_repeat_minutes` | INTEGER | No | Default `5`, repetición de notificación persistente |
+| `reminder_repeat_minutes` | INTEGER | No | Default `5`, repetición de notificación persistente. Es independiente de `DOSE_GRACE_MINUTES` (sección 3.6) y se copia a `reminder_alarm.repeat_interval_minutes` al programar cada alarma (sección 5.7) |
 | `default_snooze_minutes` | INTEGER | No | Default `15`, duración de "Pospuesto" |
 | `active_profile_id` | INTEGER FK → `user_profile.id` (`SET_NULL`) | Sí | Perfil activo, persiste entre Inicio e Historial (`007-navigation-ui.md`, sección 6) |
 | `onboarding_completed` | BOOLEAN | No | Default `false` (`008-onboarding-ui.md`, sección 5) |
@@ -348,13 +394,17 @@ Las tablas puramente locales sin contraparte remota (`app_settings`, `reminder_a
 
 | Pantalla | Necesidad | Consulta que la resuelve |
 |---|---|---|
-| Home — saludo y progreso del día | "3 de 5 medicamentos tomados hoy" | `COUNT(*) GROUP BY status` sobre `dose_event WHERE profile_id = ? AND scheduled_date = hoy`; el denominador (5) incluye tomas ya vencidas (`MISSED`), el numerador (3) cuenta solo `TAKEN` (sección 3.6) |
+| Home — saludo y progreso del día | "3 de 5 medicamentos tomados hoy" | `COUNT(*) GROUP BY status` sobre `dose_event WHERE profile_id = ? AND scheduled_date = hoy AND source != 'PRN_MANUAL'`; el denominador (5) incluye tomas ya vencidas (`MISSED`), el numerador (3) cuenta solo `TAKEN` (sección 3.6). Las tomas PRN quedan fuera del cálculo (sección 3.7) |
 | Home — tarjeta de próxima toma | Siguiente toma **vigente** (no vencida) | `SELECT ... FROM dose_event WHERE profile_id = ? AND deleted_at IS NULL AND status IN ('PENDING','SNOOZED') AND :now < COALESCE(snoozed_until, scheduled_at) + :graceMs ORDER BY COALESCE(snoozed_until, scheduled_at) ASC LIMIT 1`, `JOIN medication`. Filtrar solo por `status = 'PENDING'` es incorrecto: excluiría una toma pospuesta cuyo `snoozed_until` ya venció y mostraría como pendiente una que en realidad ya venció (sección 3.6) |
 | Home — lista agrupada por fecha | Tomas recientes con estado | `SELECT ... FROM dose_event JOIN medication WHERE profile_id = ? ORDER BY scheduled_date DESC, scheduled_at ASC` |
-| Home — indicador de adherencia semanal | % de adherencia últimos 7 días | `COUNT` condicional sobre `dose_event` con `scheduled_date` en el rango |
-| Historial — estado por día del calendario | Completo / Parcial / **En curso** / Omitido / Sin datos | agregación por `scheduled_date` (sección 3.6): `total = 0` o fecha futura → Sin datos; fecha = hoy y `SUM(vigente) > 0` → **En curso**; `SUM(status='TAKEN') = total` → Completo; `SUM(status='TAKEN') > 0` → Parcial; resto → Omitido. `MISSED` y `SKIPPED` cuentan igual (no tomada); un día pasado nunca tiene filas vigentes, así que siempre resuelve a Completo/Parcial/Omitido (`003-adherence-history-ui.md`, sección 4.2) |
+| Home — indicador de adherencia semanal | % de adherencia últimos 7 días | Misma consulta que "Avance — adherencia del período", con el rango de los últimos 7 días |
+| Medicamentos — lista | Activos (orden alfabético) + archivados | `SELECT ... FROM medication WHERE profile_id = ? ORDER BY status, name COLLATE NOCASE` (`009-medications-list-ui.md`); el resumen de horario sale de `MedicationWithSchedule` (sección 9) |
+| Avance — adherencia del período | % = `TAKEN` ÷ resueltas | `SUM(status='TAKEN') / SUM(status IN ('TAKEN','SKIPPED','MISSED'))` sobre `dose_event WHERE profile_id = ? AND source = 'SCHEDULED' AND deleted_at IS NULL AND scheduled_date BETWEEN ? AND ?`. Las vigentes y las futuras no entran en el denominador porque siguen en `PENDING`/`SNOOZED`; el barrido de la sección 3.6 debe haber corrido antes (o aplicarse el predicado de vencimiento contra `:now`). Denominador 0 → "Sin datos" (`010-progress-ui.md`, sección 2) |
+| Avance — adherencia por medicamento | % por medicamento activo | La misma agregación, con `GROUP BY medication_id` y `JOIN medication WHERE status = 'ACTIVE'`, ordenada de menor a mayor % |
+| Avance — racha | Días Completo consecutivos | Reutiliza la agregación diaria del calendario (fila "Historial — estado por día"), recorrida en memoria hacia atrás desde ayer; Sin datos se salta, Parcial/Omitido rompen (`010-progress-ui.md`, sección 3.3) |
+| Historial — estado por día del calendario | Completo / Parcial / **En curso** / Omitido / Sin datos | agregación por `scheduled_date` (sección 3.6) **excluyendo `source = 'PRN_MANUAL'`** (sección 3.7): `total = 0` o fecha futura → Sin datos; fecha = hoy y `SUM(vigente) > 0` → **En curso**; `SUM(status='TAKEN') = total` → Completo; `SUM(status='TAKEN') > 0` → Parcial; resto → Omitido. `MISSED` y `SKIPPED` cuentan igual (no tomada); un día pasado nunca tiene filas vigentes, así que siempre resuelve a Completo/Parcial/Omitido (`003-adherence-history-ui.md`, sección 4.2). Un día con solo tomas PRN y ningún medicamento programado cae en Sin datos, al quedar `total = 0` tras el filtro |
 | Historial — detalle del día seleccionado | Lista del día tocado | `SELECT ... FROM dose_event JOIN medication WHERE profile_id = ? AND scheduled_date = ?` |
-| Detalle de medicamento — adherencia reciente | "Tomado a tiempo 5 de los últimos 7 días" | mismo patrón que adherencia semanal, filtrado por `medication_id` |
+| Detalle de medicamento — adherencia reciente | "Tomaste 12 de 14 tomas en los últimos 7 días" | Misma consulta que "Avance — adherencia del período", filtrada por `medication_id` |
 | Estado vacío | Usuario sin medicamentos | `COUNT(*) FROM medication WHERE profile_id = ? AND status = 'ACTIVE'` = 0 |
 | Ajustes — accesibilidad y notificaciones | Leer/escribir preferencias | `SELECT/UPDATE app_settings WHERE id = 1` |
 
@@ -363,7 +413,7 @@ Las tablas puramente locales sin contraparte remota (`app_settings`, `reminder_a
 ## 9. Notas de implementación en Room
 
 - **Anotaciones:** cada tabla es un `@Entity` con `@PrimaryKey(autoGenerate = true)`; relaciones con `@ForeignKey(onDelete = ForeignKey.CASCADE | SET_NULL)` e `@Index` explícitos para cada FK y cada índice de la sección 5.
-- **Enums:** un `TypeConverter` genérico (`enumName ↔ TEXT`) para todos los enums (`MedicationForm`, `DoseStatus`, `ScheduleType`, etc.), no un converter por campo.
+- **Enums:** todo enum se persiste como `TEXT` con su nombre (`enumName ↔ TEXT`), nunca como ordinal. Room no admite un `TypeConverter` genérico (`<T : Enum<T>>`): exige un par de métodos concretos por tipo. Por eso hay **una sola** clase `Converters` (`core/database/`) con un par `fromX`/`toX` por enum (`MedicationForm`, `DoseStatus`, `ScheduleType`, etc.), registrada una vez en la base de datos, y no un converter por campo (`contradicciones.md`, D3).
 - **Fechas y horas:** instantes como `Long` (epoch millis, UTC); `scheduled_date` como `TEXT` en formato `YYYY-MM-DD` (zona horaria local del dispositivo) para que las consultas de agrupación por día sean comparaciones de texto simples, sin lógica de zona horaria en SQL.
 - **`minSdk 24` y `java.time`:** el `build.gradle.kts` actual de `PastiYa-app/app` fija `minSdk = 24`; si los mappers de dominio usan `java.time` (`LocalDate`, `Instant`), es necesario habilitar `coreLibraryDesugaring` (`isCoreLibraryDesugaringEnabled = true` + dependencia `com.android.tools:desugar_jdk_libs`), ya que `java.time` nativo requiere API 26+.
 - **DAOs reactivos:** los métodos de lectura devuelven `Flow<T>` (o `Flow<List<T>>`), consistente con MVVM y `StateFlow` en los `ViewModel` (`002-arquitectura.md`, sección 2).
@@ -395,6 +445,7 @@ Enum medication_form {
 
 Enum dose_unit {
   TABLET
+  CAPSULE
   ML
   UNIT
   DROP
@@ -441,7 +492,12 @@ Enum dose_source {
 Enum font_size_level {
   NORMAL
   LARGE
-  EXTRA_LARGE
+}
+
+Enum app_language {
+  SYSTEM
+  ES
+  EN
 }
 
 Enum sync_status {
@@ -488,7 +544,7 @@ Table user_profile {
   avatar_uri text
   is_primary boolean [not null, default: true]
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
   created_at integer [not null]
   updated_at integer [not null]
@@ -509,7 +565,7 @@ Table medication {
   end_date text
   status medication_status [not null, default: 'ACTIVE']
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
   created_at integer [not null]
   updated_at integer [not null]
@@ -518,7 +574,7 @@ Table medication {
     (profile_id, status)
   }
 
-  Note: 'Todo campo editable salvo created_at/updated_at (sección 3.3). Archivar (status=ARCHIVED) conserva el historial; eliminar borra en cascada dose_event, sin excepción (sección 3.5).'
+  Note: 'Todo campo editable salvo created_at/updated_at (sección 3.3) y profile_id, que es inmutable (sección 5.2). Archivar (status=ARCHIVED) conserva el historial; eliminar borra en cascada dose_event, sin excepción (sección 3.5).'
 }
 
 Table schedule {
@@ -531,7 +587,7 @@ Table schedule {
   interval_start_minute integer
   alternate_anchor_date text
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
   created_at integer [not null]
   updated_at integer [not null]
@@ -544,7 +600,7 @@ Table schedule_time {
   schedule_id integer [not null]
   minute_of_day integer [not null]
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
 
   indexes {
@@ -559,7 +615,7 @@ Table schedule_day_of_week {
   schedule_id integer [not null]
   day_of_week integer [not null]
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
 
   indexes {
@@ -581,7 +637,7 @@ Table dose_event {
   snooze_count integer [not null, default: 0]
   source dose_source [not null, default: 'SCHEDULED']
   remote_id text
-  sync_status sync_status [not null, default: 'SYNCED']
+  sync_status sync_status [not null, default: 'PENDING_SYNC']
   deleted_at integer
   created_at integer [not null]
   updated_at integer [not null]
@@ -605,7 +661,7 @@ Table reminder_alarm {
   created_at integer [not null]
   updated_at integer [not null]
 
-  Note: 'Enlace con AlarmManager/WorkManager para la notificación persistente (especificaciones 2.3).'
+  Note: 'Enlace con AlarmManager/WorkManager para la notificación persistente (especificaciones 2.3). repeat_interval_minutes es una copia de app_settings.reminder_repeat_minutes tomada al programar. La repetición sigue después de MISSED, hasta que el usuario responde, llega la siguiente toma del mismo medicamento o termina el día (sección 3.6).'
 }
 
 Table app_settings {
@@ -613,6 +669,7 @@ Table app_settings {
   font_size_level font_size_level [not null, default: 'NORMAL']
   high_contrast_enabled boolean [not null, default: false]
   voice_readout_enabled boolean [not null, default: false]
+  app_language app_language [not null, default: 'SYSTEM']
   notification_sound_uri text
   vibration_enabled boolean [not null, default: true]
   reminder_repeat_minutes integer [not null, default: 5]
@@ -740,9 +797,10 @@ TableGroup Premium_Fase_2 {
 
 ## 11. Pendiente de definir
 
+- **Tomas ya pasadas al registrar un medicamento a media jornada:** si un medicamento se registra a las 9:41 con primera toma a las 7:00 am, no está definido si la toma de las 7:00 de ese día se genera (y vence de inmediato a `MISSED`, bajando la adherencia sin que el usuario haya fallado) o si la generación empieza en la siguiente hora futura. Mismo pendiente en `002-medication-registration-ui.md`, sección 9.
 - **Horizonte de generación de `dose_event`:** cuántos días hacia adelante materializar por adelantado (ej. 7 vs. 30 días) y qué proceso (WorkManager periódico) lo ejecuta y lo extiende — el mismo job también corre, como respaldo, el barrido de vencimiento (`PENDING`/`SNOOZED` → `MISSED`) de la sección 3.6.
 - **Retención/purga del historial:** si `dose_event` crece indefinidamente o se define una política de archivado/purga a largo plazo, especialmente relevante una vez que exista sincronización remota.
 - **Zona horaria y cambio de dispositivo:** cómo se recalcula `scheduled_date` si el usuario viaja o cambia la zona horaria del sistema entre la creación de una toma futura y su fecha real.
-- **Accesibilidad por dispositivo o por cuenta:** `006-settings-ui.md` (sección 11) deja abierto si `app_settings` debería sincronizarse a la nube o quedarse local por dispositivo; hoy el diseño la trata como local pura (sin campos de sincronización).
+- **Accesibilidad e idioma por dispositivo o por cuenta:** `006-settings-ui.md` (sección 11) deja abierto si `app_settings` (incluido `app_language`) debería sincronizarse a la nube o quedarse local por dispositivo; hoy el diseño la trata como local pura (sin campos de sincronización).
 - **Reactivación de un medicamento archivado:** `004-medication-detail-edit-ui.md` (sección 9) no define si al reactivar se regenera un `schedule` limpio o se reutiliza el existente con nuevas fechas.
 - **Perfil "sin cuidador todavía":** el estado vacío del modo cuidador (`005-empty-state-onboarding-ui.md`, sección 7) no tiene aún una tabla o campo que distinga "nunca vinculó a nadie" de "vinculó y luego desvinculó a todos" — hoy ambos casos se leen igual (`caregiver_link` sin filas `ACTIVE`).

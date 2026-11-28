@@ -1,6 +1,6 @@
 # PastiYa — UI de Ajustes
 
-Guía de referencia para la implementación de la pantalla de Ajustes, accesible desde el ítem "Más" de la barra de navegación (documento 001-navigation-mvp, sección 6).
+Guía de referencia para la implementación de la pantalla de Ajustes, accesible desde el ítem "Más" de la barra de navegación (documento 007-navigation-ui.md, sección 3).
 
 ---
 
@@ -18,7 +18,7 @@ Al igual que el resto de la app, se prioriza claridad sobre densidad. La pantall
 
 | Sección | Contenido |
 |---|---|
-| **Accesibilidad** | Tamaño de fuente, alto contraste, lectura en voz alta |
+| **Accesibilidad** | Tamaño de fuente, alto contraste, lectura en voz alta, idioma de la app |
 | **Cuenta y perfil** | Nombre, foto de perfil, datos personales |
 | **Modo cuidador** | Perfiles vinculados, invitar/gestionar pacientes |
 | **Notificaciones y recordatorios** | Sonido, vibración, comportamiento de "Pospuesto" |
@@ -32,7 +32,7 @@ Al igual que el resto de la app, se prioriza claridad sobre densidad. La pantall
 ## 3. Sección: Accesibilidad
 
 ### 3.1 Tamaño de fuente
-- Selector con **3 a 4 niveles** claramente diferenciados (ej. Normal, Grande, Muy grande), no un control deslizante libre.
+- Selector con **2 niveles**: "Normal" y "Adulto mayor" (escala 1.3x, `003-design.md`, secciones 5.1 y 5.2), no un control deslizante libre.
 - Cada opción se muestra con una **vista previa del mismo texto** en el tamaño correspondiente, para que el usuario vea el resultado antes de aplicarlo (ej. cada opción del selector ya está escrita en su propio tamaño de fuente).
 - El cambio se aplica de inmediato a toda la app al seleccionarlo, sin necesidad de un botón adicional de "Guardar" ni de reiniciar la app.
 
@@ -43,6 +43,7 @@ Al igual que el resto de la app, se prioriza claridad sobre densidad. La pantall
 ### 3.2 Alto contraste
 - Interruptor simple (activado/desactivado).
 - Descripción breve de qué hace (ej. "Aumenta el contraste de colores para facilitar la lectura").
+- Paleta y reglas de qué cambia exactamente al activarlo: `003-design.md`, sección 4.1.
 
 ### 3.3 Lectura en voz alta de notificaciones
 - Interruptor simple (activado/desactivado), correspondiente a la funcionalidad de accesibilidad ya definida en especificaciones (sección 3.3).
@@ -50,24 +51,35 @@ Al igual que el resto de la app, se prioriza claridad sobre densidad. La pantall
 
 **Por qué estas tres opciones van juntas y primero en la lista:** las tres responden directamente al mismo objetivo — que la app sea utilizable — y agruparlas al inicio de la pantalla asegura que sean lo primero que encuentra un usuario que entra a Ajustes por primera vez buscando ayuda para leer o escuchar mejor la app.
 
+### 3.4 Idioma de la app
+- Selector con **2 opciones fijas**: "Español" y "English" — no una lista extensa de idiomas/regiones, consistente con el alcance de `002-arquitectura.md` (sección 5), que solo contempla `values-es/strings.xml` y `values-en/strings.xml`.
+- Una tercera opción, **"Usar idioma del dispositivo"**, es el valor por defecto en una instalación nueva: la app arranca reflejando el idioma del sistema operativo (si es español o inglés; cualquier otro idioma del sistema cae a español, idioma base del proyecto) sin que el usuario tenga que elegir nada en el onboarding.
+- El cambio se aplica de inmediato a toda la app al seleccionarlo, igual que el tamaño de fuente (sección 3.1) — sin un botón adicional de "Guardar".
+
+**Por qué vive en Accesibilidad y no en una sección propia:** igual que el tamaño de fuente y el contraste, elegir el idioma es ajustar la app a una necesidad de comprensión del usuario, no una preferencia de cuenta — encaja en el mismo objetivo de la sección ("que la app se adapte al usuario") y evita crear una sección de una sola fila.
+
+**Por qué ofrecer "Usar idioma del dispositivo" además de las dos explícitas:** la mayoría de los usuarios nunca necesita abrir este selector porque el idioma de su sistema ya es el correcto; forzar una elección manual en el onboarding (`008-onboarding-ui.md`) añadiría un paso innecesario para el caso común. El selector solo se usa para el caso minoritario — alguien que quiere la app en un idioma distinto al de su sistema (ej. practicar inglés, o un dispositivo compartido en otro idioma).
+
 ---
 
 ## 4. Sección: Cuenta y perfil
 
 - Nombre del usuario (editable) — usado en el saludo personalizado del Home (documento 001-home-page-ui, sección 1).
 - Foto de perfil (opcional).
-- Correo o método de acceso vinculado a la cuenta.
-- Opción de cerrar sesión.
+
+**Por qué no hay correo ni "cerrar sesión" en el MVP:** el MVP no tiene backend ni sistema de cuentas — `user_profile` vive solo en Room, local al dispositivo (`002-arquitectura.md`, sección 6; `004-database-design.md`, sección 5.1), y `008-onboarding-ui.md` (sección 6) deja la autenticación explícitamente fuera de su flujo. No hay credenciales ni sesión de las que cerrar sesión: esta sección se limita a los datos de perfil que sí existen hoy (nombre, foto). Correo/contraseña y "cerrar sesión" solo tendrían sentido si el modo cuidador (Premium, Fase 2) introduce cuentas con backend — en ese caso, esta sección se ampliaría entonces, no antes.
 
 ---
 
-## 5. Sección: Modo cuidador
+## 5. Sección: Modo cuidador — `[Fase 2 · Premium]`
+
+`001-PastiYa_Especificaciones.md` (sección 3.2) clasifica el modo cuidador como Premium; requiere el backend descrito en `002-arquitectura.md` (sección 6), que no existe en el MVP. Esta sección se especifica en detalle desde ahora para reservar su lugar en la pantalla, no para construirse en el MVP.
 
 - Lista de perfiles/pacientes vinculados a la cuenta (si el usuario tiene el modo cuidador activo).
 - Acción para **vincular un nuevo paciente** (ej. mediante código de invitación o correo).
 - Acción para **desvincular** un perfil ya vinculado, con confirmación explícita dado que afecta el acceso a los datos de esa persona.
 
-**Por qué esta sección vive en Ajustes y no en el Home:** vincular o desvincular un paciente es una acción de configuración poco frecuente, distinta de alternar entre perfiles ya vinculados (que sí ocurre a diario y por eso vive como selector fijo en Home e Historial, según el documento 001-navigation-mvp, sección 5). Separar "elegir de quién veo los datos hoy" de "administrar qué perfiles tengo vinculados" evita mezclar una acción cotidiana con una de configuración.
+**Por qué esta sección vive en Ajustes y no en el Home:** vincular o desvincular un paciente es una acción de configuración poco frecuente, distinta de alternar entre perfiles ya vinculados (que sí ocurre a diario y por eso vive como selector fijo en Home e Historial, según el documento 007-navigation-ui.md, sección 6). Separar "elegir de quién veo los datos hoy" de "administrar qué perfiles tengo vinculados" evita mezclar una acción cotidiana con una de configuración.
 
 ---
 
@@ -75,7 +87,7 @@ Al igual que el resto de la app, se prioriza claridad sobre densidad. La pantall
 
 - Sonido de la notificación (selector simple, no una biblioteca extensa de tonos).
 - Vibración (activado/desactivado).
-- Tiempo de repetición si la notificación no se atiende (ej. "repetir cada 5 minutos hasta confirmar"), relacionado con el requerimiento de notificaciones persistentes (especificaciones, sección 2.3). La repetición solo tiene efecto dentro del margen de gracia de la toma (1 minuto, `004-database-design.md` sección 3.6): con el valor por defecto de este campo (5 minutos), la notificación no alcanza a repetirse antes de que la toma se marque como vencida.
+- Tiempo de repetición si la notificación no se atiende (ej. "repetir cada 5 minutos hasta confirmar"), relacionado con el requerimiento de notificaciones persistentes (especificaciones, sección 2.3). Valor por defecto: **5 minutos**. La repetición es independiente del margen de gracia de la toma (1 minuto, `004-database-design.md` sección 3.6): aunque la toma ya se haya registrado como omitida (vencida), la notificación sigue repitiéndose. Se detiene cuando el usuario responde, cuando llega la siguiente toma del mismo medicamento o cuando termina el día. Un cambio aquí aplica a los recordatorios que se programen desde ese momento; los ya programados conservan el valor anterior (sección 5.7 del mismo documento).
 - Duración por defecto de "Pospuesto" al confirmarlo desde la tarjeta de próxima toma (ej. "posponer 15 minutos").
 
 **Por qué exponer estas opciones y no dejarlas fijas en el sistema:** el comportamiento de la notificación persistente es parte central del valor de la app (que el recordatorio no se ignore fácilmente), pero cada usuario tiene un umbral distinto de cuántas repeticiones tolera antes de sentirse invadido; dar control sobre esto reduce el riesgo de que el usuario desactive las notificaciones por completo desde el sistema operativo como única forma de silenciarlas.
@@ -116,7 +128,7 @@ Esta sección no se detalla a fondo en este documento, ya que las funciones Prem
 
 - Toda la pantalla hereda el tamaño de fuente y contraste que el propio usuario configure aquí — es decir, la sección de Accesibilidad se aplica también a sí misma en tiempo real.
 - Interruptores (switches) y selectores con área táctil amplia (mínimo ~48dp), consistente con el resto de la app.
-- Ninguna acción destructiva (cerrar sesión, desvincular un paciente) debe ejecutarse sin una confirmación explícita.
+- Ninguna acción destructiva (ej. desvincular un paciente) debe ejecutarse sin una confirmación explícita.
 
 ---
 
@@ -133,4 +145,4 @@ Esta sección no se detalla a fondo en este documento, ya que las funciones Prem
 - Si el nivel de tamaño de fuente elegido se sincroniza con la nube junto con el resto del perfil, o si es una preferencia local por dispositivo.
 - Si "Alto contraste" es independiente del tema claro/oscuro del sistema operativo, o si depende de él.
 - Si el modo cuidador permite que cada perfil vinculado tenga su propio tamaño de fuente/accesibilidad al ser consultado por el cuidador, o si la configuración de accesibilidad es siempre la del dispositivo/cuenta que está viendo la app en ese momento.
-- Cuántos niveles exactos de tamaño de fuente se ofrecerán (3 vs. 4) y sus valores concretos, a definir en la etapa de diseño visual.
+- Si el idioma elegido (sección 3.4) es por dispositivo o se sincroniza con el resto del perfil — misma pregunta abierta que la del punto anterior para el resto de Accesibilidad, y sujeta a la misma respuesta cuando se resuelva.

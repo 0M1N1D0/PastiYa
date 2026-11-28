@@ -135,6 +135,34 @@ Se calculó el ratio de contraste real (luminancia relativa) para las combinacio
 
 **Nota importante:** `primario-500` (`#6394E3`, el tono exacto del logo) **no** pasa el mínimo de texto (3.05:1 con blanco encima) — por eso existe `primario-600`, un paso más oscuro, específicamente para texto/botones. `primario-500` se reserva para íconos, ilustraciones y acentos decorativos, donde el umbral de contraste requerido es menor (3:1 para elementos gráficos, no texto).
 
+### 4.1 Modo de alto contraste
+
+Resuelve `contradicciones.md`, B1: `006-settings-ui.md` (sección 3.2) y `app_settings.high_contrast_enabled` (`004-database-design.md`) ya daban por hecho este interruptor, pero esta sección nunca había definido qué colores aplica al activarse.
+
+**Hallazgo al revisar los chips reales:** la tabla de arriba valida `texto-700` sobre fondo `-50` (ej. `menta-700-texto` sobre `menta-50`: 5.18:1), pero los chips de estado (sección 3) en realidad usan fondo `-100`, un poco más oscuro y con todavía menos contraste: `menta-700-texto` sobre `menta-100` da **4.78:1**, `ambar-700-texto` sobre `ambar-100` da **4.60:1** — apenas por encima del mínimo AA (4.5:1), lejos de AAA. Son justamente las combinaciones que este modo existe para corregir.
+
+**Decisión (2026-09-03):** el modo alto contraste no introduce una paleta paralela de colores nuevos — reutiliza los mismos fondos ya definidos en la sección 2 y fuerza dos cambios:
+
+1. **Todo texto pasa a negro puro (`#000000`)** sobre fondos claros, y a blanco puro (`#FFFFFF`) sobre fondos sólidos oscuros. Esto reemplaza tanto los tonos "-700-texto" (`menta-700-texto`, `ambar-700-texto`, `rojo-700-texto`, `primario-700`) como el escalón de texto secundario/terciario (`neutro-700`, `neutro-500`): el modo colapsa deliberadamente esa jerarquía sutil de grises a un solo negro, porque distinguir "texto secundario un poco más claro" es exactamente el tipo de matiz que este modo existe para eliminar.
+2. **Los botones de fondo sólido usan `primario-900` en vez de `primario-600`** (la única combinación de botón validada arriba). `primario-900` ya estaba reservado para "modo alto contraste" desde que se definió en la sección 2.1 — esta es la primera vez que ese uso queda concretado.
+
+| Combinación | Modo estándar | Modo alto contraste |
+|---|---|---|
+| Texto de chip "Tomado" sobre `menta-100` | `menta-700-texto` → 4.78:1 (AA) | negro → **18.02:1 (AAA)** |
+| Texto de chip "Pospuesto" sobre `ambar-100` | `ambar-700-texto` → 4.60:1 (AA) | negro → **17.34:1 (AAA)** |
+| Texto de chip "Omitido" sobre `rojo-100` | `rojo-700-texto` → 5.38:1 (AA) | negro → **15.04:1 (AAA)** |
+| Texto de chip "Pendiente" sobre `primario-100` | `primario-700` → 6.30:1 (AA) | negro → **16.18:1 (AAA)** |
+| Texto secundario sobre `neutro-50` | `neutro-700` → 6.46:1 (AA) | negro → **19.41:1 (AAA)** |
+| Texto de botón primario sobre fondo sólido | blanco sobre `primario-600` → 5.01:1 (AA) | blanco sobre `primario-900` → **13.91:1 (AAA)** |
+
+**Distinción entre estados sin depender del color de texto:** al pasar los cuatro chips de estado (Tomado/Pospuesto/Omitido/Pendiente) a compartir el mismo negro de texto, la diferencia entre ellos deja de notarse por el tono del texto. Se preserva con lo que ya era obligatorio por daltonismo (sección 3, nota "por qué no usar solo color"): el **ícono propio de cada estado**, reforzado con un **borde sólido de 2dp en el tono `-500` correspondiente** (`menta-500`, `ambar-500`, `rojo-500`, `primario-500`) alrededor del chip — el mismo tono ya usado en iconografía, que supera el umbral de 3:1 exigido para elementos gráficos (nota de arriba).
+
+**Qué no cambia:** los fondos de pantalla y tarjeta (`primario-50`, `neutro-0`) ya pasaban AAA junto con `neutro-900` (13.90:1 y 15.51:1, tabla de arriba) — el modo alto contraste no toca los fondos, solo endurece el texto que va encima.
+
+**Relación con el modo adulto mayor:** son dos interruptores independientes en Ajustes (`006-settings-ui.md`, secciones 3.1 y 3.2), activables por separado o juntos. El modo adulto mayor (sección 5.2) ya recomendaba "preferir siempre las combinaciones AAA"; el modo alto contraste es lo que convierte esa preferencia en garantía, forzándola en vez de solo sugerirla.
+
+Queda fuera de esta decisión, y sigue pendiente en `006-settings-ui.md` (sección 11), si el interruptor es independiente del tema claro/oscuro del sistema operativo o depende de él — irrelevante mientras la app no tenga modo oscuro (sección 11 de este documento).
+
 ---
 
 ## 5. Tipografía
