@@ -114,6 +114,8 @@ Barra de navegación inferior (siempre visible salvo en Registro)
 │   (selector de perfil)  │
 │                         ├── [solo Home vacío] "Agregar medicamento" ──→ Registro de medicamento
 │                         │
+│                         ├── toca la tarjeta "Mi adherencia" ──→ pestaña Avance (período Semana)
+│                         │
 │                         └── toca un medicamento ──→ Detalle y Edición
 │                                                            │
 │                                                            └── Atrás/cerrar → regresa a la pantalla de origen

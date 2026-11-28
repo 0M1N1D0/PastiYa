@@ -81,6 +81,9 @@ Todo lo que está debajo de la tarjeta fija se desplaza junto en un solo scroll 
 Ubicado inmediatamente debajo de la tarjeta de próxima toma.
 
 - Resumen simple y no invasivo (ej. porcentaje de adherencia semanal, o racha de días completos). Se calcula con la misma regla que la pestaña Avance (`010-progress-ui.md`, sección 2), para que ambos números coincidan siempre. El detalle completo vive en esa pestaña.
+- **Toda la tarjeta "Mi adherencia" se puede tocar y lleva a la pestaña Avance** (`010-progress-ui.md`), con el período "Semana" seleccionado, que es el mismo que resume la tarjeta. Un chevron ">" en el encabezado de la tarjeta indica que se puede abrir.
+
+**Por qué a Avance y no al Calendario:** la tarjeta muestra un porcentaje, y Avance es la pantalla que explica ese porcentaje (rachas, adherencia por medicamento) con la misma fórmula. El Calendario responde otra pregunta, cómo fue cada día, y ya tiene su propia pestaña.
 - Diseño: un anillo con el porcentaje de los últimos 7 días, un mensaje breve de ánimo (ej. "¡Vas muy bien!") y el dato en palabras (ej. "Tomaste 45 de 48 tomas en los últimos 7 días"). Sin fila de días: eso es justo el detalle día por día que excluye este punto. El mensaje sigue las mismas reglas que en Avance: positivo o neutro, nunca una recomendación médica (`010-progress-ui.md`, sección 5).
 - No debe mostrar el detalle día por día aquí — eso corresponde a la vista de calendario/historial completo, fuera del alcance de esta pantalla.
 

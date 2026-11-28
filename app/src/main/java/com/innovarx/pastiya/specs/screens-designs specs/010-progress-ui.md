@@ -12,6 +12,12 @@ Responder "¿cómo voy en general con mi tratamiento?" con números simples. El 
 
 ---
 
+**Puntos de entrada:**
+- La pestaña "Avance" de la barra de navegación.
+- La tarjeta "Mi adherencia" del Home (`001-home-page-ui.md`, sección 4.1). Abre esta pestaña con el período "Semana" seleccionado, que es el que resume esa tarjeta.
+
+---
+
 ## 2. Regla de cálculo de la adherencia
 
 Todos los porcentajes de esta pantalla, el indicador de adherencia del Home (`001-home-page-ui.md`, sección 4.1) y la adherencia reciente del Detalle (`004-medication-detail-edit-ui.md`, sección 4) usan **la misma fórmula**:
